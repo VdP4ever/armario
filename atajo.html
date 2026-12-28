@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atajo de Armario</title><link rel="stylesheet" href="style.css">
+<style>li{margin:0 0 12px}ol{padding-left:24px}main{padding-bottom:40px}</style></head>
+<body><main>
+<h1>Atajo «Guardar en Armario»</h1>
+<p class="soft">Se monta una sola vez, en unos minutos, con la app Atajos del iPhone.</p>
+<h2>Antes de empezar</h2>
+<p>En Ajustes, busca <b>Atajos</b>, entra en <b>Avanzado</b> y activa <b>Permitir ejecutar scripts</b>.</p>
+<button class="main wide" id="copy">Copiar el código</button>
+<p class="soft" id="msg" role="status"></p>
+<h2>Montar el atajo</h2>
+<p>En Atajos, toca <b>+</b> y añade estas acciones en este orden. Usa el buscador: el nombre puede variar un poco según la versión de iOS.</p>
+<ol>
+<li><b>Ejecutar JavaScript en página web.</b> Borra el código de ejemplo y pega el que has copiado.</li>
+<li><b>Obtener las URL de la entrada.</b> Debe usar el resultado de JavaScript.</li>
+<li><b>Obtener contenido de URL.</b> Debe usar las URL del paso anterior.</li>
+<li><b>Codificar en base64.</b> Debe usar el contenido del paso anterior.</li>
+<li><b>Texto.</b> Inserta la variable del <b>resultado de JavaScript</b> (paso 1), un salto de línea y la variable del <b>texto en base64</b> (paso 4).</li>
+<li><b>Copiar al portapapeles.</b> Debe usar el texto del paso 5.</li>
+</ol>
+<p>Llámalo <b>Guardar en Armario</b>. En su información (ⓘ), activa <b>Mostrar en la hoja para compartir</b> y deja solo <b>Páginas web de Safari</b>.</p>
+<h2>Usarlo</h2>
+<ol>
+<li>Abre tu anuncio de Vinted en <b>Safari</b>.</li>
+<li>Toca <b>Compartir → Guardar en Armario</b> y acepta los permisos la primera vez.</li>
+<li>Abre Armario desde su icono y toca <b>Pegar anuncio</b>.</li>
+</ol>
+<p class="soft">Úsalo solo con tus propios anuncios.</p>
+</main>
+<script>
+let code = '';
+fetch('lector.js').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { code = t; }).catch(() => { msg.textContent = 'No se ha cargado el código. Recarga la página.'; });
+copy.onclick = async () => {
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); msg.textContent = 'Código copiado.'; }
+  catch (e) { const t = document.createElement('textarea'); t.value = code; t.style.height = '200px'; msg.replaceChildren('Mantén pulsado, elige «Seleccionar todo» y copia:', t); }
+};
+</script></body></html>

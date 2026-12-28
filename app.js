@@ -63,6 +63,7 @@ function hoy() {
   const pend = items.filter(i => i.status === 'pendiente'), all = due(), left = Math.max(0, cfg.tope - doneToday()), list = all.slice(0, left);
   const stale = items.length && (!cfg.copia || daysAgo(cfg.copia) >= 7);
   return `<h1>Hoy</h1><p class="soft">${doneToday()} republicadas hoy, de un máximo de ${cfg.tope}</p>
+    <button class="main wide" data-a="paste">Pegar anuncio</button>
     ${stale ? '<button class="wide warn" data-a="export">Hacer copia de seguridad</button>' : ''}
     <h2>Toca republicar (${list.length})</h2>${list.map(i => row(i, 'wizard')).join('') || `<p class="soft">${all.length ? 'Has llegado al máximo de hoy.' : 'Nada por ahora.'}</p>`}
     ${all.length > list.length ? `<p class="soft">Pendientes para los próximos días: ${all.length - list.length}</p>` : ''}
@@ -89,12 +90,12 @@ function formHtml() {
     <label>Descripción<textarea data-k="descripcion">${esc(i.descripcion)}</textarea></label>
     ${input('categoria', 'Categoría', 'placeholder="Mujer › Vestidos"')}
     <div class="two">${input('marca', 'Marca')}${input('talla', 'Talla')}${input('color', 'Color')}${input('material', 'Material')}</div>
-    <label>Estado<select data-k="estado">${ESTADOS.map(e => `<option ${e === (i.estado || '') ? 'selected' : ''} value="${e}">${e || 'Elegir'}</option>`).join('')}</select></label>
+    <label>Estado<select data-k="estado">${[...new Set([...ESTADOS, i.estado || ''])].map(e => `<option ${e === (i.estado || '') ? 'selected' : ''} value="${esc(e)}">${esc(e || 'Elegir')}</option>`).join('')}</select></label>
     <div class="two">${input('precio', 'Precio (€)', 'inputmode="decimal"')}${input('minimo', 'Precio mínimo (€)', 'inputmode="decimal"')}</div>
     <div class="two"><label>Situación<select data-k="status">${[['pendiente', 'Sin publicar'], ['activa', 'Publicada'], ['vendida', 'Vendida']].map(([v, t]) => `<option value="${v}" ${v === i.status ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     ${input('fecha', 'Publicada el', `type="date" max="${today()}"`)}</div>
     ${input('favoritos', 'Favoritos', 'inputmode="numeric"')}
-    <button class="main wide" data-a="save">Guardar</button>
+    ${form.nueva && i.vinted ? '<button class="main wide" data-a="save" data-next="wizard">Guardar y republicar</button><button class="wide" data-a="save">Guardar para más tarde</button>' : '<button class="main wide" data-a="save">Guardar</button>'}
     ${form.nueva ? '' : `${i.status !== 'vendida' ? `<button class="wide" data-a="wizard" data-id="${esc(i.id)}">${i.status === 'activa' ? 'Republicar ahora' : 'Publicar ahora'}</button><button class="wide" data-a="sold" data-id="${esc(i.id)}">Marcar como vendida</button>` : ''}
     <button class="wide" data-a="dup">Crear otra parecida</button><button class="wide warn" data-a="del">Eliminar de Armario</button>`}`;
 }
@@ -113,11 +114,18 @@ function wizHtml() {
     <button class="wide" data-a="sold" data-id="${esc(i.id)}">Se ha vendido</button>
     <button class="wide" data-a="edit" data-id="${esc(i.id)}">Editar datos</button>`;
 }
+function pegar() {
+  return `<button class="back" data-a="go" data-v="hoy">‹ Volver</button><h1>Pegar anuncio</h1>
+    <label>Mantén pulsado el recuadro y toca «Pegar»<textarea id="raw"></textarea></label>
+    <button class="main wide" data-a="readraw">Continuar</button>
+    <p class="soft">Primero tienes que usar «Guardar en Armario» en un anuncio. <a href="atajo.html" target="_blank" rel="noopener">Ver cómo se monta</a></p>`;
+}
 function ajustes() {
   return `<h1>Ajustes</h1>
     <label>Republicar pasados estos días<input data-c="dias" inputmode="numeric" value="${cfg.dias}"></label>
     <label>Máximo de republicaciones al día<input data-c="tope" inputmode="numeric" value="${cfg.tope}"></label>
     <label>Bajar el precio al republicar (%)<input data-c="bajada" inputmode="numeric" value="${cfg.bajada}"></label>
+    <h2>Traer anuncios de Vinted</h2><p class="soft">Con un atajo del iPhone puedes traer un anuncio desde el botón Compartir de Safari.</p><p><a href="atajo.html" target="_blank" rel="noopener">Montar el atajo</a></p>
     <h2>Copia de seguridad</h2><p class="soft">Las prendas solo están en este teléfono. Guarda una copia en iCloud Drive cada semana. ${cfg.copia ? 'Última copia: ' + new Date(cfg.copia + 'T12:00').toLocaleDateString('es-ES') : 'Aún no has hecho ninguna.'}</p>
     <button class="wide" data-a="export">Hacer copia</button><button class="wide" data-a="import">Recuperar una copia</button>
     <h2>Espacio</h2><p class="soft">Quita las fotos de las prendas vendidas y conserva sus datos.</p><button class="wide warn" data-a="purge">Borrar fotos de vendidas</button>`;
@@ -125,8 +133,8 @@ function ajustes() {
 function render(top = true) {
   urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   if (form) form.photos.forEach(p => { p.url = url(p.blob); });
-  $('#main').innerHTML = { hoy, prendas, form: formHtml, wizard: wizHtml, ajustes }[view]();
-  const tab = view === 'wizard' ? 'hoy' : view === 'form' ? (form.nueva ? 'nueva' : 'prendas') : view;
+  $('#main').innerHTML = { hoy, prendas, form: formHtml, wizard: wizHtml, ajustes, pegar }[view]();
+  const tab = view === 'wizard' || view === 'pegar' ? 'hoy' : view === 'form' ? (form.nueva ? 'nueva' : 'prendas') : view;
   $('#nav').innerHTML = [['hoy', 'Hoy'], ['prendas', 'Prendas'], ['nueva', 'Añadir'], ['ajustes', 'Ajustes']].map(([v, t]) => `<button data-a="go" data-v="${v}" ${v === tab ? 'aria-current="page"' : ''}>${t}</button>`).join('');
   thumbs();
   if (top) scrollTo(0, 0);
@@ -209,13 +217,44 @@ async function readBackup(file) {
   return d.items.length;
 }
 
+/* Anuncio que trae el atajo: datos en la primera línea y, después, las fotos en base64. */
+function fechaSubida(t) {
+  const m = /(\d+|una?)\s+(d[ií]a|semana|mes|año)/i.exec(t || '');
+  return m ? addDays(today(), -(parseInt(m[1]) || 1) * { d: 1, s: 7, m: 30, a: 365 }[m[2][0].toLowerCase()]) : today();
+}
+async function importAd(text) {
+  text = String(text).trim();
+  if (text.startsWith('ERROR:')) return toast(text.split('\n')[0].slice(7));
+  const m = /^ARMARIO1:([A-Za-z0-9+/=]+)/.exec(text);
+  if (!m) { view = 'pegar'; render(); return toast('No hay ningún anuncio copiado'); }
+  const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  const d = JSON.parse(new TextDecoder().decode(bytes(m[1])));
+  const same = items.find(i => i.vinted === d.vinted && i.status !== 'vendida');
+  if (same) { openForm(same, await loadPhotos(same), false); return toast('Este anuncio ya estaba guardado'); }
+  toast('Preparando el anuncio…');
+  // Cada foto empieza por la firma de WebP, JPEG o PNG.
+  const parts = text.slice(m[0].length).split(/\s+(?=UklGR|\/9j\/|iVBOR)/).map(x => x.replace(/\s+/g, '')).filter(x => /^(UklGR|\/9j\/|iVBOR)/.test(x));
+  const photos = [];
+  for (const x of parts) try { photos.push({ id: uid(), blob: await shrink(new Blob([bytes(x)])) }); } catch (e) { console.error(e); }
+  const s = k => typeof d[k] === 'string' ? d[k] : '';
+  const item = { id: uid(), vinted: s('vinted'), status: 'activa', fecha: fechaSubida(d.subido), photos: [], historial: [], creada: Date.now(), precio: num(d.precio) };
+  FIELDS.forEach(([k]) => { item[k] = s(k); });
+  openForm(item, photos, true); form.dirty = true;
+  toast(photos.length < d.fotos || d.parcial ? `Han llegado ${photos.length} fotos. Revisa si falta alguna.` : `Anuncio copiado con ${photos.length} ${photos.length === 1 ? 'foto' : 'fotos'}`);
+}
+
 let backupFile = null;
 const actions = {
   async go(b) { if (form?.dirty && !confirm('¿Salir sin guardar los cambios?')) return; go(b.dataset.v); },
+  async paste() {
+    let t; try { t = await navigator.clipboard.readText(); } catch (e) { view = 'pegar'; return render(); }
+    await importAd(t);
+  },
+  async readraw() { await importAd($('#raw').value); },
   pick() { $('#pick').click(); },
   left(b) { const n = +b.dataset.n; [form.photos[n - 1], form.photos[n]] = [form.photos[n], form.photos[n - 1]]; form.dirty = true; render(false); },
   rmphoto(b) { form.photos.splice(+b.dataset.n, 1); form.dirty = true; render(false); },
-  async save() {
+  async save(b) {
     const it = form.item;
     if (!it.titulo?.trim()) return toast('Falta el título');
     for (const k of ['precio', 'minimo', 'favoritos']) it[k] = num(it[k] ?? '');
@@ -227,6 +266,7 @@ const actions = {
     it.photos = keep;
     await write((s, ph) => { fresh.forEach(p => ph.put(p)); old?.photos.filter(id => !keep.includes(id)).forEach(id => ph.delete(id)); s.put(it); });
     await reload(); navigator.storage?.persist?.();
+    if (b.dataset.next === 'wizard' && it.status !== 'vendida') { form.dirty = false; return actions.wizard({ dataset: { id: it.id } }); }
     const v = it.status === 'pendiente' ? 'hoy' : 'prendas'; if (v === 'prendas') filter = it.status;
     go(v); toast('Guardada');
   },
@@ -258,7 +298,7 @@ const actions = {
     const it = { ...wiz.item }, rep = it.status === 'activa' || it.relist;
     it.precio = num($('#wprice').value); it.status = 'activa'; it.fecha = today(); it.favoritos = '';
     it.historial = [...(it.historial || []), { fecha: today(), tipo: rep ? 'republicada' : 'publicada', precio: it.precio }];
-    delete it.relist; delete it.pospuesta;
+    delete it.relist; delete it.pospuesta; delete it.vinted; // el anuncio nuevo tendrá otro número
     await saveItem(it); go('hoy'); toast(`Hecho. Vuelve a salir en ${cfg.dias} días.`);
   },
   async later() { await saveItem({ ...wiz.item, pospuesta: addDays(today(), 3) }); go('hoy'); toast('Pospuesta 3 días'); },
